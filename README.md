@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Sistema IMC - Versión Estática</title>
+    <title>Sistema IMC</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -76,18 +76,13 @@
         .btn-modify { background-color: #2196F3; }
         .btn-delete { background-color: #f44336; }
         .btn-back { background-color: #607D8B; }
-        .actions a, .actions button {
+        .actions a {
             padding: 5px 10px;
             color: white;
             text-decoration: none;
-            border: none;
             border-radius: 4px;
             margin-right: 5px;
-            cursor: pointer;
-            font-size: 14px;
-        }
-        .actions button {
-            background: none;
+            display: inline-block;
         }
         .footer {
             margin-top: 20px;
@@ -109,322 +104,237 @@
             background-color: #f2dede;
             border-color: #ebccd1;
         }
-        .hidden {
-            display: none;
-        }
-        .action-buttons {
-            margin: 20px 0;
-        }
     </style>
 </head>
 <body>
     <div class="container">
-        <!-- Formulario principal (mostrado por defecto) -->
-        <div id="formSection">
-            <form id="imcForm" class="form">
-                <h1>Datos de la persona</h1>
-                <label class="form_label">ID</label>
-                <input class="form_input" type="text" id="id" name="id" required>
-                <label class="form_label">Nombre</label>
-                <input class="form_input" type="text" id="nombre" name="nombre" required>
-                <label class="form_label">Peso (kg)</label>
-                <input class="form_input" type="number" step="0.01" id="peso" name="peso" required>
-                <label class="form_label">Altura (m)</label>
-                <input class="form_input" type="number" step="0.01" id="altura" name="altura" required>
-                <button type="submit">GUARDAR</button>
-                <button type="button" id="showDataBtn">MOSTRAR DATOS</button>
-            </form>
-            <div id="message" class="alert hidden"></div>
-        </div>
+        <?php
+        // ARRAY para simular base de datos (en lugar de MySQL)
+        session_start();
+        
+        // Inicializar el array en sesión si no existe
+        if (!isset($_SESSION['imc_data'])) {
+            $_SESSION['imc_data'] = array();
+        }
+        
+        $imc_data = &$_SESSION['imc_data']; // Referencia para fácil acceso
 
-        <!-- Tabla para mostrar datos -->
-        <div id="tableSection" class="hidden">
-            <h1>Lista de Personas</h1>
-            <div class="action-buttons">
-                <button onclick="showForm()">Agregar Nueva Persona</button>
-                <button onclick="exportToJSON()">Exportar a JSON</button>
-                <button onclick="importFromJSON()">Importar desde JSON</button>
-            </div>
+        // Procesar diferentes acciones según los parámetros
+        $action = isset($_GET['action']) ? $_GET['action'] : '';
+
+        // Mostrar formulario principal por defecto
+        if ($action == '' || $action == 'form') {
+            echo '
+            <form action="?action=save" method="POST" class="form">
+                <h1>Datos de la persona</h1>
+                <label class="form_label">Id</label>
+                <input class="form_input" type="text" name="id" required>
+                <label class="form_label">Nombre</label>
+                <input class="form_input" type="text" name="nombre" required>
+                <label class="form_label">Peso (kg)</label>
+                <input class="form_input" type="number" step="0.01" name="peso" required>
+                <label class="form_label">Altura (m)</label>
+                <input class="form_input" type="number" step="0.01" name="altura" required>
+                <button type="submit">GUARDAR</button>
+                <button type="button" onclick="window.location.href=\'?action=show\'">MOSTRAR DATOS</button>
+            </form>';
+        }
+
+        // Guardar datos
+        elseif ($action == 'save' && $_SERVER["REQUEST_METHOD"] == "POST") {
+            $id = $_POST['id'];
+            $nombre = $_POST['nombre'];
+            $peso = floatval($_POST['peso']);
+            $altura = floatval($_POST['altura']);
+
+            // Verificar si el ID ya existe
+            $existe = false;
+            foreach ($imc_data as $item) {
+                if ($item['id'] == $id) {
+                    $existe = true;
+                    break;
+                }
+            }
             
-            <div class="table-container">
-                <table id="dataTable">
+            if (!$existe) {
+                // Agregar al array (simulando INSERT)
+                $imc_data[] = array(
+                    'id' => $id,
+                    'nombre' => $nombre,
+                    'peso' => $peso,
+                    'altura' => $altura
+                );
+                
+                echo "<div class='alert alert-success'><h2>Datos insertados correctamente</h2></div>";
+                echo "<script>alert('Datos guardados correctamente');</script>";
+            } else {
+                echo "<div class='alert alert-error'><h2>Error: El ID ya existe</h2></div>";
+                echo "<script>alert('Error: El ID ya existe. Use otro ID.');</script>";
+            }
+            
+            echo '<br><button onclick="window.location.href=\'?action=form\'">Regresar</button>';
+        }
+
+        // Mostrar datos
+        elseif ($action == 'show') {
+            echo '<h1>Lista de Personas</h1>';
+            
+            echo '<div class="table-container">
+                <table>
                     <thead>
                         <tr>
-                            <th>ID</th>
+                            <th>Id</th>
                             <th>Nombre</th>
-                            <th>Peso (kg)</th>
-                            <th>Altura (m)</th>
+                            <th>Peso</th>
+                            <th>Altura</th>
                             <th>IMC</th>
                             <th>Estado</th>
                             <th>Consejo</th>
                             <th>Acciones</th>
                         </tr>
                     </thead>
-                    <tbody id="tableBody">
-                        <!-- Los datos se cargan aquí con JavaScript -->
-                    </tbody>
+                    <tbody>';
+            
+            if (count($imc_data) > 0) {
+                foreach ($imc_data as $fila) {
+                    $peso = $fila['peso'];
+                    $altura = $fila['altura'];
+                    $imc = $peso / ($altura * $altura);
+                    $estado = "";
+                    $consejo = "";
+                    $imcClass = "";
+                    
+                    if ($imc < 18.5) {
+                        $estado = "Bajo peso";
+                        $consejo = "Debes aumentar de peso. Consulta a un nutricionista.";
+                        $imcClass = "imc-low";
+                    } elseif ($imc >= 18.5 && $imc < 25) {
+                        $estado = "Peso normal";
+                        $consejo = "¡Excelente! Mantén tus hábitos saludables.";
+                        $imcClass = "imc-normal";
+                    } elseif ($imc >= 25 && $imc < 30) {
+                        $estado = "Sobrepeso";
+                        $consejo = "Necesitas hacer ejercicio y mejorar tu alimentación.";
+                        $imcClass = "imc-overweight";
+                    } else {
+                        $estado = "Obesidad";
+                        $consejo = "Consulta a un médico y nutricionista urgentemente.";
+                        $imcClass = "imc-obesity";
+                    }
+                    
+                    echo "<tr>";
+                    echo "<td>".$fila['id']."</td>";
+                    echo "<td>".$fila['nombre']."</td>";
+                    echo "<td>".$fila['peso']." kg</td>";
+                    echo "<td>".$fila['altura']." m</td>";
+                    echo "<td class='".$imcClass."'>".number_format($imc, 2)."</td>";
+                    echo "<td class='".$imcClass."'>".$estado."</td>";
+                    echo "<td>".$consejo."</td>";
+                    echo "<td>
+                            <div class='actions'>
+                                <a class='btn-modify' href='?action=modify&id=".$fila['id']."'>Modificar</a>
+                                <a class='btn-delete' href='?action=delete&id=".$fila['id']."' onclick=\"return confirm('¿Seguro que deseas eliminar a esta persona?');\">Eliminar</a>
+                            </div>
+                          </td>";
+                    echo "</tr>";
+                }
+            } else {
+                echo "<tr><td colspan='8' style='text-align:center;'>No hay datos registrados</td></tr>";
+            }
+            
+            echo '</tbody>
                 </table>
             </div>
             
             <div class="footer">
-                <button class="btn-back" onclick="showForm()">Regresar al Formulario</button>
-            </div>
-        </div>
+                <button class="btn-back" onclick="window.location.href=\'?action=form\'">Regresar al Formulario</button>
+            </div>';
+        }
 
-        <!-- Formulario de modificación (oculto inicialmente) -->
-        <div id="modifySection" class="hidden">
-            <h1>Modificar datos</h1>
-            <form id="modifyForm">
-                <input type="hidden" id="modifyId">
-                <label class="form_label">Nombre:</label>
-                <input class="form_input" type="text" id="modifyNombre" required><br><br>
-                <label class="form_label">Peso (kg):</label>
-                <input class="form_input" type="number" step="0.01" id="modifyPeso" required><br><br>
-                <label class="form_label">Altura (m):</label>
-                <input class="form_input" type="number" step="0.01" id="modifyAltura" required><br><br>
-
-                <button type="submit">Guardar cambios</button>
-                <button type="button" onclick="showTable()">Cancelar</button>
-            </form>
-        </div>
-    </div>
-
-    <!-- Input oculto para importar JSON -->
-    <input type="file" id="jsonFileInput" accept=".json" style="display: none;">
-
-    <script>
-        // Almacenamiento en localStorage del navegador
-        const STORAGE_KEY = 'imc_data';
-        
-        // Cargar datos al iniciar
-        let personas = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-        
-        // Mostrar formulario principal
-        function showForm() {
-            document.getElementById('formSection').classList.remove('hidden');
-            document.getElementById('tableSection').classList.add('hidden');
-            document.getElementById('modifySection').classList.add('hidden');
-            document.getElementById('imcForm').reset();
-        }
-        
-        // Mostrar tabla de datos
-        function showTable() {
-            document.getElementById('formSection').classList.add('hidden');
-            document.getElementById('tableSection').classList.remove('hidden');
-            document.getElementById('modifySection').classList.add('hidden');
-            loadTableData();
-        }
-        
-        // Calcular IMC y determinar estado
-        function calcularIMC(peso, altura) {
-            return peso / (altura * altura);
-        }
-        
-        function determinarEstado(imc) {
-            if (imc < 18.5) {
-                return {
-                    estado: "Bajo peso",
-                    consejo: "Debes aumentar de peso. Consulta a un nutricionista.",
-                    clase: "imc-low"
-                };
-            } else if (imc >= 18.5 && imc < 25) {
-                return {
-                    estado: "Peso normal",
-                    consejo: "¡Excelente! Mantén tus hábitos saludables.",
-                    clase: "imc-normal"
-                };
-            } else if (imc >= 25 && imc < 30) {
-                return {
-                    estado: "Sobrepeso",
-                    consejo: "Necesitas hacer ejercicio y mejorar tu alimentación.",
-                    clase: "imc-overweight"
-                };
-            } else {
-                return {
-                    estado: "Obesidad",
-                    consejo: "Consulta a un médico y nutricionista urgentemente.",
-                    clase: "imc-obesity"
-                };
-            }
-        }
-        
-        // Guardar nueva persona
-        document.getElementById('imcForm').addEventListener('submit', function(e) {
-            e.preventDefault();
+        // Modificar datos - formulario
+        elseif ($action == 'modify' && isset($_GET['id'])) {
+            $id = $_GET['id'];
+            $persona = null;
+            $index = -1;
             
-            const id = document.getElementById('id').value;
-            const nombre = document.getElementById('nombre').value;
-            const peso = parseFloat(document.getElementById('peso').value);
-            const altura = parseFloat(document.getElementById('altura').value);
-            
-            // Verificar si el ID ya existe
-            if (personas.some(p => p.id === id)) {
-                showMessage('Error: El ID ya existe. Use otro ID.', 'error');
-                return;
-            }
-            
-            const nuevaPersona = { id, nombre, peso, altura };
-            personas.push(nuevaPersona);
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(personas));
-            
-            showMessage('Datos guardados correctamente!', 'success');
-            document.getElementById('imcForm').reset();
-        });
-        
-        // Cargar datos en la tabla
-        function loadTableData() {
-            const tableBody = document.getElementById('tableBody');
-            tableBody.innerHTML = '';
-            
-            if (personas.length === 0) {
-                tableBody.innerHTML = `
-                    <tr>
-                        <td colspan="8" style="text-align:center;">
-                            No hay datos registrados. Agrega una persona primero.
-                        </td>
-                    </tr>
-                `;
-                return;
-            }
-            
-            personas.forEach(persona => {
-                const imc = calcularIMC(persona.peso, persona.altura);
-                const estadoInfo = determinarEstado(imc);
-                
-                const row = document.createElement('tr');
-                row.innerHTML = `
-                    <td>${persona.id}</td>
-                    <td>${persona.nombre}</td>
-                    <td>${persona.peso.toFixed(2)} kg</td>
-                    <td>${persona.altura.toFixed(2)} m</td>
-                    <td class="${estadoInfo.clase}">${imc.toFixed(2)}</td>
-                    <td class="${estadoInfo.clase}">${estadoInfo.estado}</td>
-                    <td>${estadoInfo.consejo}</td>
-                    <td>
-                        <div class="actions">
-                            <button class="btn-modify" onclick="modifyPerson('${persona.id}')">Modificar</button>
-                            <button class="btn-delete" onclick="deletePerson('${persona.id}')">Eliminar</button>
-                        </div>
-                    </td>
-                `;
-                tableBody.appendChild(row);
-            });
-        }
-        
-        // Modificar persona
-        function modifyPerson(id) {
-            const persona = personas.find(p => p.id === id);
-            if (!persona) return;
-            
-            document.getElementById('modifyId').value = persona.id;
-            document.getElementById('modifyNombre').value = persona.nombre;
-            document.getElementById('modifyPeso').value = persona.peso;
-            document.getElementById('modifyAltura').value = persona.altura;
-            
-            document.getElementById('formSection').classList.add('hidden');
-            document.getElementById('tableSection').classList.add('hidden');
-            document.getElementById('modifySection').classList.remove('hidden');
-        }
-        
-        // Guardar modificación
-        document.getElementById('modifyForm').addEventListener('submit', function(e) {
-            e.preventDefault();
-            
-            const id = document.getElementById('modifyId').value;
-            const nombre = document.getElementById('modifyNombre').value;
-            const peso = parseFloat(document.getElementById('modifyPeso').value);
-            const altura = parseFloat(document.getElementById('modifyAltura').value);
-            
-            const index = personas.findIndex(p => p.id === id);
-            if (index !== -1) {
-                personas[index] = { id, nombre, peso, altura };
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(personas));
-                showTable();
-                showMessage('Datos modificados correctamente!', 'success');
-            }
-        });
-        
-        // Eliminar persona
-        function deletePerson(id) {
-            if (confirm('¿Seguro que deseas eliminar a esta persona?')) {
-                personas = personas.filter(p => p.id !== id);
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(personas));
-                loadTableData();
-                showMessage('Persona eliminada correctamente!', 'success');
-            }
-        }
-        
-        // Exportar a JSON
-        function exportToJSON() {
-            const dataStr = JSON.stringify(personas, null, 2);
-            const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
-            
-            const exportFileDefaultName = 'imc_data.json';
-            
-            const linkElement = document.createElement('a');
-            linkElement.setAttribute('href', dataUri);
-            linkElement.setAttribute('download', exportFileDefaultName);
-            linkElement.click();
-            
-            showMessage('Datos exportados a JSON correctamente!', 'success');
-        }
-        
-        // Importar desde JSON
-        function importFromJSON() {
-            document.getElementById('jsonFileInput').click();
-        }
-        
-        document.getElementById('jsonFileInput').addEventListener('change', function(e) {
-            const file = e.target.files[0];
-            if (!file) return;
-            
-            const reader = new FileReader();
-            reader.onload = function(event) {
-                try {
-                    const importedData = JSON.parse(event.target.result);
-                    
-                    // Validar estructura
-                    if (!Array.isArray(importedData)) {
-                        throw new Error('El archivo no contiene un array válido');
-                    }
-                    
-                    // Combinar datos (evitar duplicados por ID)
-                    importedData.forEach(item => {
-                        if (!personas.some(p => p.id === item.id)) {
-                            personas.push(item);
-                        }
-                    });
-                    
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(personas));
-                    loadTableData();
-                    showMessage('Datos importados correctamente!', 'success');
-                    
-                    // Resetear input
-                    document.getElementById('jsonFileInput').value = '';
-                } catch (error) {
-                    showMessage('Error al importar: ' + error.message, 'error');
+            // Buscar la persona por ID
+            foreach ($imc_data as $i => $item) {
+                if ($item['id'] == $id) {
+                    $persona = $item;
+                    $index = $i;
+                    break;
                 }
-            };
-            reader.readAsText(file);
-        });
-        
-        // Mostrar mensajes
-        function showMessage(text, type) {
-            const messageDiv = document.getElementById('message');
-            messageDiv.textContent = text;
-            messageDiv.className = `alert alert-${type}`;
-            messageDiv.classList.remove('hidden');
+            }
             
-            setTimeout(() => {
-                messageDiv.classList.add('hidden');
-            }, 3000);
+            if ($persona) {
+                echo '<h1>Modificar datos</h1>
+                <form action="?action=update" method="POST">
+                    <input class="form_input" type="hidden" name="old_id" value="'.$persona['id'].'">
+                    <input class="form_input" type="hidden" name="id" value="'.$persona['id'].'">
+                    <label class="form_label">Nombre:</label>
+                    <input class="form_input" type="text" name="nombre" value="'.$persona['nombre'].'" required><br><br>
+                    <label class="form_label">Peso (kg):</label>
+                    <input class="form_input" type="number" step="0.01" name="peso" value="'.$persona['peso'].'" required><br><br>
+                    <label class="form_label">Altura (m):</label>
+                    <input class="form_input" type="number" step="0.01" name="altura" value="'.$persona['altura'].'" required><br><br>
+
+                    <button type="submit">Guardar cambios</button>
+                    <button type="button" onclick="window.location.href=\'?action=show\'">Cancelar</button>
+                </form>';
+            } else {
+                echo "<div class='alert alert-error'>No se encontró el registro</div>";
+                echo '<button onclick="window.location.href=\'?action=show\'">Regresar</button>';
+            }
         }
-        
-        // Event Listeners
-        document.getElementById('showDataBtn').addEventListener('click', showTable);
-        
-        // Inicializar
-        showForm();
-    </script>
+
+        // Actualizar datos
+        elseif ($action == 'update' && $_SERVER["REQUEST_METHOD"] == "POST") {
+            $old_id = $_POST['old_id'];
+            $id = $_POST['id'];
+            $nombre = $_POST['nombre'];
+            $peso = floatval($_POST['peso']);
+            $altura = floatval($_POST['altura']);
+            
+            // Buscar y actualizar
+            $encontrado = false;
+            foreach ($imc_data as &$item) {
+                if ($item['id'] == $old_id) {
+                    $item['id'] = $id;
+                    $item['nombre'] = $nombre;
+                    $item['peso'] = $peso;
+                    $item['altura'] = $altura;
+                    $encontrado = true;
+                    break;
+                }
+            }
+            
+            if ($encontrado) {
+                echo "<script>alert('Datos actualizados correctamente');window.location='?action=show';</script>";
+            } else {
+                echo "<div class='alert alert-error'>Error al actualizar: Registro no encontrado</div>";
+                echo '<button onclick="window.location.href=\'?action=show\'">Regresar</button>';
+            }
+        }
+
+        // Eliminar datos
+        elseif ($action == 'delete' && isset($_GET['id'])) {
+            $id = $_GET['id'];
+            $nuevo_array = array();
+            
+            // Filtrar el array eliminando el registro
+            foreach ($imc_data as $item) {
+                if ($item['id'] != $id) {
+                    $nuevo_array[] = $item;
+                }
+            }
+            
+            // Actualizar el array en sesión
+            $_SESSION['imc_data'] = $nuevo_array;
+            $imc_data = &$_SESSION['imc_data'];
+            
+            echo "<script>alert('Registro eliminado correctamente');window.location='?action=show';</script>";
+        }
+        ?>
+    </div>
 </body>
 </html>
